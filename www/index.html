@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Морзе-Переводчик — Русский алфавит и вибрация</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #0b0f17;
+      color: #e2e8f0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      70% { transform: scale(1.15); opacity: 0; }
+      100% { transform: scale(1.15); opacity: 0; }
+    }
+    .signal-active {
+      box-shadow: 0 0 28px rgba(245, 158, 11, 0.55), inset 0 0 18px rgba(245, 158, 11, 0.25);
+      border-color: #f59e0b !important;
+      background-color: rgba(245, 158, 11, 0.14) !important;
+    }
+    .lamp-on {
+      background: radial-gradient(circle, #fbbf24 0%, #f59e0b 55%, #b45309 100%);
+      box-shadow: 0 0 32px #f59e0b, 0 0 64px rgba(245, 158, 11, 0.45);
+    }
+    .lamp-off {
+      background: #1e293b;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6);
+    }
+    .no-select {
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-[#0b0f17]/90 backdrop-blur-md">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div id="headerLamp" class="w-3.5 h-3.5 rounded-full lamp-off transition-all duration-75 shrink-0"></div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white truncate">Морзе-Переводчик</h1>
+          <p class="text-xs text-slate-400 truncate">Русский алфавит · Вибрация и звук</p>
+        </div>
+      </div>
+      <div id="vibroBadge" class="text-xs font-medium px-2.5 py-1 rounded-full border shrink-0">
+        Проверка вибро...
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-3xl w-full mx-auto px-4 py-4 sm:py-6 space-y-5">
+
+    <!-- Navigation Tabs -->
+    <nav class="grid grid-cols-3 gap-1.5 p-1 bg-slate-900/90 border border-slate-800 rounded-xl" role="tablist">
+      <button id="tabBtnTranslate" type="button" class="tab-btn py-2 px-2 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-amber-500 text-slate-950 shadow-sm">
+        Переводчик
+      </button>
+      <button id="tabBtnKey" type="button" class="tab-btn py-2 px-2 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white">
+        Телеграфный ключ
+      </button>
+      <button id="tabBtnDict" type="button" class="tab-btn py-2 px-2 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white">
+        Справочник
+      </button>
+    </nav>
+
+    <!-- TAB 1: TRANSLATOR -->
+    <section id="panelTranslate" class="space-y-4">
+
+      <!-- Mode Switcher & Presets -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="inline-flex items-center bg-slate-900 border border-slate-800 rounded-lg p-0.5">
+          <button id="dirRuToMorse" type="button" class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium bg-slate-800 text-amber-400 transition-colors">
+            Русский → Морзе
+          </button>
+          <button id="dirMorseToRu" type="button" class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium text-slate-400 hover:text-white transition-colors">
+            Морзе → Русский
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-xs text-slate-500 hidden sm:inline">Примеры:</span>
+          <button type="button" data-preset="СОС" class="preset-btn text-xs px-2.5 py-1 rounded-md bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700/60 transition-colors">СОС</button>
+          <button type="button" data-preset="ПРИВЕТ" class="preset-btn text-xs px-2.5 py-1 rounded-md bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700/60 transition-colors">ПРИВЕТ</button>
+          <button type="button" data-preset="Я НА МЕСТЕ" class="preset-btn text-xs px-2.5 py-1 rounded-md bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700/60 transition-colors">Я НА МЕСТЕ</button>
+        </div>
+      </div>
+
+      <!-- Input Card -->
+      <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <label id="inputLabel" for="inputArea" class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Русский текст
+          </label>
+          <div class="flex items-center gap-2">
+            <button id="swapBtn" type="button" title="Поменять направление" class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors flex items-center gap-1">
+              <span>⇄</span> <span>Обменять</span>
+            </button>
+            <button id="clearBtn" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-950/60 hover:text-rose-300 text-slate-400 transition-colors">
+              Очистить
+            </button>
+          </div>
+        </div>
+
+        <textarea
+          id="inputArea"
+          rows="3"
+          placeholder="Введите текст на русском, например: Привет, как дела?"
+          class="w-full bg-slate-950/80 border border-slate-800 focus:border-amber-500/70 focus:outline-none rounded-xl p-3 text-sm sm:text-base text-white placeholder-slate-600 resize-y transition-colors"
+        ></textarea>
+
+        <!-- On-screen Morse Keypad (visible in Morse -> Ru mode) -->
+        <div id="morseKeypad" class="hidden pt-1 space-y-2">
+          <div class="grid grid-cols-5 gap-2">
+            <button type="button" data-morse="." class="morse-key-btn no-select py-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-amber-400 font-bold text-lg border border-slate-700 transition-all">·</button>
+            <button type="button" data-morse="-" class="morse-key-btn no-select py-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-amber-400 font-bold text-lg border border-slate-700 transition-all">−</button>
+            <button type="button" data-morse=" " class="morse-key-btn no-select py-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 text-xs font-medium border border-slate-700 transition-all">Буква</button>
+            <button type="button" data-morse=" / " class="morse-key-btn no-select py-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 text-xs font-medium border border-slate-700 transition-all">/ Слово</button>
+            <button id="morseBackspace" type="button" class="no-select py-3 rounded-xl bg-slate-800 hover:bg-rose-950/70 active:scale-95 text-rose-300 text-sm font-semibold border border-slate-700 transition-all">⌫</button>
+          </div>
+          <p class="text-[11px] text-slate-500">Разделяйте буквы пробелом, а слова знаком <span class="mono text-slate-400">/</span> или двумя пробелами. Понимает <span class="mono">. · *</span> и <span class="mono">- − —</span>.</p>
+        </div>
+      </div>
+
+      <!-- Output Card -->
+      <div id="outputCard" class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 space-y-3 transition-all duration-75">
+        <div class="flex items-center justify-between">
+          <span id="outputLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Код Морзе
+          </span>
+          <button id="copyBtn" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors">
+            Копировать
+          </button>
+        </div>
+
+        <div id="outputBox" class="min-h-[76px] max-h-48 overflow-y-auto bg-slate-950/80 border border-slate-800/80 rounded-xl p-3 text-base sm:text-lg leading-relaxed break-words mono text-amber-300">
+          <span class="text-slate-600 text-sm font-sans">Здесь появится перевод...</span>
+        </div>
+
+        <!-- Live Transmission Visualization -->
+        <div id="txStatusRow" class="hidden bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <div class="flex items-center gap-2">
+              <span id="txSignalDot" class="w-2.5 h-2.5 rounded-full lamp-off inline-block"></span>
+              <span class="text-slate-300 font-medium">Передача: <span id="txCurrentChar" class="text-amber-400 font-bold mono">—</span></span>
+              <span id="txCurrentSymbol" class="mono text-slate-400"></span>
+            </div>
+            <span id="txProgressText" class="text-slate-400 mono">0%</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="txProgressBar" class="h-full bg-amber-500 transition-all duration-100" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Vibration & Signal Controls -->
+      <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3 flex-wrap">
+            <label class="inline-flex items-center gap-2 cursor-pointer text-sm text-slate-200 select-none">
+              <input id="optVibrate" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
+              <span>Вибрация</span>
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer text-sm text-slate-200 select-none">
+              <input id="optSound" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
+              <span>Звук</span>
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer text-sm text-slate-200 select-none">
+              <input id="optFlash" type="checkbox" checked class="w-4 h-4 accent-amber-500 rounded" />
+              <span>Свет</span>
+            </label>
+          </div>
+
+          <div class="flex items-center gap-2.5">
+            <label for="speedRange" class="text-xs text-slate-400 whitespace-nowrap">
+              Точка: <span id="speedValue" class="text-amber-400 font-semibold mono">100 мс</span>
+            </label>
+            <input id="speedRange" type="range" min="40" max="240" step="10" value="100" class="w-28 sm:w-32 accent-amber-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button id="transmitBtn" type="button" class="no-select py-3.5 px-5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-bold text-sm sm:text-base transition-all shadow-lg shadow-amber-500/15 flex items-center justify-center gap-2">
+            <span>📳</span>
+            <span>Передать вибрацией</span>
+          </button>
+          <button id="stopBtn" type="button" disabled class="no-select py-3.5 px-5 rounded-xl bg-slate-800 hover:bg-rose-900/60 disabled:opacity-40 disabled:pointer-events-none text-slate-200 font-semibold text-sm sm:text-base border border-slate-700 transition-all flex items-center justify-center gap-2">
+            <span>⏹</span>
+            <span>Остановить</span>
+          </button>
+        </div>
+
+        <p id="iosHint" class="hidden text-xs text-amber-300/90 bg-amber-950/30 border border-amber-800/40 rounded-lg px-3 py-2">
+          На этом устройстве или браузере Vibration API не поддерживается (обычно работает в Chrome/Android, например на Samsung Galaxy). Передача будет сопровождаться звуком и световым индикатором.
+        </p>
+      </div>
+    </section>
+
+    <!-- TAB 2: TELEGRAPH KEY -->
+    <section id="panelKey" class="hidden space-y-4">
+      <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-white">Ручной телеграфный ключ</h2>
+            <p class="text-xs text-slate-400">Короткое нажатие — точка (·), долгое — тире (−). Пауза автоматически отделяет буквы.</p>
+          </div>
+          <button id="keyClearBtn" type="button" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors shrink-0">
+            Сброс
+          </button>
+        </div>
+
+        <!-- Live Key Output -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3">
+            <div class="text-[11px] uppercase tracking-wider text-slate-500 mb-1">Набранный Морзе</div>
+            <div id="keyMorseOut" class="min-h-[48px] mono text-amber-400 text-base break-words">—</div>
+          </div>
+          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3">
+            <div class="text-[11px] uppercase tracking-wider text-slate-500 mb-1">Расшифровка (Русский)</div>
+            <div id="keyTextOut" class="min-h-[48px] text-white font-semibold text-base break-words">—</div>
+          </div>
+        </div>
+
+        <!-- Big Tactile Key Button -->
+        <button
+          id="telegraphKeyBtn"
+          type="button"
+          class="no-select w-full py-12 sm:py-14 rounded-2xl bg-gradient-to-b from-slate-800 to-slate-900 border-2 border-slate-700 hover:border-amber-500/60 text-white font-bold text-lg sm:text-xl transition-all shadow-xl flex flex-col items-center justify-center gap-2 cursor-pointer"
+        >
+          <span id="keyLamp" class="w-5 h-5 rounded-full lamp-off transition-all duration-75"></span>
+          <span>Удерживай для сигнала</span>
+          <span class="text-xs font-normal text-slate-400">Или нажми Пробел на клавиатуре</span>
+        </button>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div class="flex items-center gap-2">
+            <button id="keySpaceLetterBtn" type="button" class="text-xs px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+              + Пауза буквы
+            </button>
+            <button id="keySpaceWordBtn" type="button" class="text-xs px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+              + Пробел (слово)
+            </button>
+          </div>
+          <div class="text-xs text-slate-400">
+            Порог тире: <span id="keyThresholdLabel" class="mono text-amber-400">200 мс</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: DICTIONARY -->
+    <section id="panelDict" class="hidden space-y-4">
+      <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-bold text-white">Русская азбука Морзе и напевы</h2>
+            <p class="text-xs text-slate-400">Нажмите на любую карточку, чтобы передать её вибрацией и звуком.</p>
+          </div>
+          <input
+            id="dictSearch"
+            type="text"
+            placeholder="Поиск буквы или кода..."
+            class="bg-slate-950 border border-slate-800 focus:border-amber-500/70 focus:outline-none rounded-xl px-3 py-2 text-sm text-white placeholder-slate-600 w-full sm:w-52"
+          />
+        </div>
+
+        <div id="dictGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-800 border border-slate-700 text-sm text-white shadow-2xl opacity-0 pointer-events-none transition-opacity duration-200">
+    Скопировано!
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. РУССКАЯ АЗБУКА МОРЗЕ (Стандарт ГОСТ / МСЭ / Википедия)
+    // =========================================================
+    const MORSE_ENTRIES = [
+      { char: 'А', code: '.-',     chant: 'ай-даа' },
+      { char: 'Б', code: '-...',   chant: 'баа-ки-те-кут' },
+      { char: 'В', code: '.--',    chant: 'ви-даа-лаа' },
+      { char: 'Г', code: '--.',    chant: 'гаа-раа-жи' },
+      { char: 'Д', code: '-..',    chant: 'доо-ми-ки' },
+      { char: 'Е', code: '.',      chant: 'есть' },
+      { char: 'Ё', code: '.',      chant: 'есть (как Е)' },
+      { char: 'Ж', code: '...-',   chant: 'же-ле-зис-тоо' },
+      { char: 'З', code: '--..',   chant: 'заа-каа-ти-ки' },
+      { char: 'И', code: '..',     chant: 'и-ди' },
+      { char: 'Й', code: '.---',   chant: 'и-краа-ткоо-еее' },
+      { char: 'К', code: '-.-',    chant: 'каак-же-таак' },
+      { char: 'Л', code: '.-..',   chant: 'лу-наа-ти-ки' },
+      { char: 'М', code: '--',     chant: 'маа-маа' },
+      { char: 'Н', code: '-.',     chant: 'ноо-мер' },
+      { char: 'О', code: '---',    chant: 'оо-коо-лоо' },
+      { char: 'П', code: '.--.',   chant: 'пи-лаа-поо-ёт' },
+      { char: 'Р', code: '.-.',    chant: 'ре-шаа-ет' },
+      { char: 'С', code: '...',    chant: 'си-ни-е' },
+      { char: 'Т', code: '-',      chant: 'таак' },
+      { char: 'У', code: '..-',    chant: 'у-нес-лоо' },
+      { char: 'Ф', code: '..-.',   chant: 'фи-ли-моон-чик' },
+      { char: 'Х', code: '....',   chant: 'хи-ми-чи-те' },
+      { char: 'Ц', code: '-.-.',   chant: 'цаа-пли-наа-ши' },
+      { char: 'Ч', code: '---.',   chant: 'чаа-шаа-тоо-нет' },
+      { char: 'Ш', code: '----',   chant: 'шаа-роо-ваа-рыы' },
+      { char: 'Щ', code: '--.-',   chant: 'щаа-ваам-не-шаа' },
+      { char: 'Ъ', code: '.--.-.', chant: 'твёёр-дыый-не-мяяг-киий' },
+      { char: 'Ы', code: '-.--',   chant: 'ыы-не-наа-доо' },
+      { char: 'Ь', code: '-..-',   chant: 'тоо-мяг-кий-знаак' },
+      { char: 'Э', code: '..-..',  chant: 'э-ле-ктроо-ни-ка' },
+      { char: 'Ю', code: '..--',   chant: 'ю-ли-аа-наа' },
+      { char: 'Я', code: '.-.-',   chant: 'я-маал-я-маал' },
+
+      { char: '1', code: '.----',  chant: 'и-тооль-коо-оо-днаа' },
+      { char: '2', code: '..---',  chant: 'две-не-хоо-роо-шоо' },
+      { char: '3', code: '...--',  chant: 'три-те-бе-маа-лоо' },
+      { char: '4', code: '....-',  chant: 'че-тве-ри-те-каа' },
+      { char: '5', code: '.....',  chant: 'пя-ти-ле-ти-е' },
+      { char: '6', code: '-....',  chant: 'поо-шес-ти-бе-ри' },
+      { char: '7', code: '--...',  chant: 'даа-даа-се-ме-ри' },
+      { char: '8', code: '---..',  chant: 'воо-сьмоо-гоо-и-ди' },
+      { char: '9', code: '----.',  chant: 'ноо-наа-ноо-наа-ми' },
+      { char: '0', code: '-----',  chant: 'нооль-тоо-оо-коо-лоо' },
+
+      { char: '.', code: '.-.-.-', chant: 'точка' },
+      { char: ',', code: '--..--', chant: 'запятая' },
+      { char: '?', code: '..--..', chant: 'вопрос' },
+      { char: '!', code: '-.-.--', chant: 'восклицание' },
+      { char: ':', code: '---...', chant: 'двоеточие' },
+      { char: ';', code: '-.-.-.', chant: 'точка с запятой' },
+      { char: '-', code: '-....-', chant: 'тире' },
+      { char: '/', code: '-..-.',  chant: 'дробь' }
+    ];
+
+    const CHAR_TO_MORSE = {};
+    const MORSE_TO_CHAR = {};
+
+    MORSE_ENTRIES.forEach(item => {
+      CHAR_TO_MORSE[item.char] = item.code;
+      // Для Ё не перезаписываем Е при обратном переводе (в морзянке '.' — это Е)
+      if (item.char !== 'Ё' && !MORSE_TO_CHAR[item.code]) {
+        MORSE_TO_CHAR[item.code] = item.char;
+      }
+    });
+
+    // Красивое отображение: · и −
+    function prettyMorse(code) {
+      return code.replace(/\./g, '·').replace(/-/g, '−');
+    }
+
+    // Нормализация ввода пользователя: · * -> . ; − — -> -
+    function normalizeMorseInput(str) {
+      return str
+        .replace(/[·•*]/g, '.')
+        .replace(/[−—–]/g, '-');
+    }
+
+    function textToMorse(text) {
+      const upper = text.toUpperCase().trim();
+      if (!upper) return '';
+      const words = upper.split(/\s+/);
+      const encodedWords = words.map(word => {
+        const chars = [];
+        for (const ch of word) {
+          if (CHAR_TO_MORSE[ch]) {
+            chars.push(CHAR_TO_MORSE[ch]);
+          }
+        }
+        return chars.join(' ');
+      }).filter(Boolean);
+      return encodedWords.join(' / ');
+    }
+
+    function morseToText(morseStr) {
+      const norm = normalizeMorseInput(morseStr).trim();
+      if (!norm) return '';
+      // Слова разделяются '/' или 2+ пробелами или переносом строки
+      const rawWords = norm.split(/\s*\/\s*|\s{2,}|\n+/);
+      const decodedWords = rawWords.map(w => {
+        const tokens = w.trim().split(/\s+/).filter(Boolean);
+        return tokens.map(tok => MORSE_TO_CHAR[tok] || '?').join('');
+      }).filter(Boolean);
+      return decodedWords.join(' ');
+    }
+
+    // =========================================================
+    // 2. СОСТОЯНИЕ И ЭЛЕМЕНТЫ ИНТЕРФЕЙСА
+    // =========================================================
+    let direction = 'ru-to-morse'; // 'ru-to-morse' | 'morse-to-ru'
+    let dotMs = 100;
+    let isTransmitting = false;
+    let txTimers = [];
+    let audioCtx = null;
+    let activeOsc = null;
+
+    const hasVibration = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+
+    const el = {
+      headerLamp: document.getElementById('headerLamp'),
+      vibroBadge: document.getElementById('vibroBadge'),
+      iosHint: document.getElementById('iosHint'),
+
+      tabBtnTranslate: document.getElementById('tabBtnTranslate'),
+      tabBtnKey: document.getElementById('tabBtnKey'),
+      tabBtnDict: document.getElementById('tabBtnDict'),
+
+      panelTranslate: document.getElementById('panelTranslate'),
+      panelKey: document.getElementById('panelKey'),
+      panelDict: document.getElementById('panelDict'),
+
+      dirRuToMorse: document.getElementById('dirRuToMorse'),
+      dirMorseToRu: document.getElementById('dirMorseToRu'),
+      inputLabel: document.getElementById('inputLabel'),
+      outputLabel: document.getElementById('outputLabel'),
+      inputArea: document.getElementById('inputArea'),
+      outputBox: document.getElementById('outputBox'),
+      outputCard: document.getElementById('outputCard'),
+      morseKeypad: document.getElementById('morseKeypad'),
+      morseBackspace: document.getElementById('morseBackspace'),
+
+      swapBtn: document.getElementById('swapBtn'),
+      clearBtn: document.getElementById('clearBtn'),
+      copyBtn: document.getElementById('copyBtn'),
+
+      optVibrate: document.getElementById('optVibrate'),
+      optSound: document.getElementById('optSound'),
+      optFlash: document.getElementById('optFlash'),
+      speedRange: document.getElementById('speedRange'),
+      speedValue: document.getElementById('speedValue'),
+
+      transmitBtn: document.getElementById('transmitBtn'),
+      stopBtn: document.getElementById('stopBtn'),
+
+      txStatusRow: document.getElementById('txStatusRow'),
+      txSignalDot: document.getElementById('txSignalDot'),
+      txCurrentChar: document.getElementById('txCurrentChar'),
+      txCurrentSymbol: document.getElementById('txCurrentSymbol'),
+      txProgressText: document.getElementById('txProgressText'),
+      txProgressBar: document.getElementById('txProgressBar'),
+
+      // Key tab
+      telegraphKeyBtn: document.getElementById('telegraphKeyBtn'),
+      keyLamp: document.getElementById('keyLamp'),
+      keyMorseOut: document.getElementById('keyMorseOut'),
+      keyTextOut: document.getElementById('keyTextOut'),
+      keyClearBtn: document.getElementById('keyClearBtn'),
+      keySpaceLetterBtn: document.getElementById('keySpaceLetterBtn'),
+      keySpaceWordBtn: document.getElementById('keySpaceWordBtn'),
+      keyThresholdLabel: document.getElementById('keyThresholdLabel'),
+
+      // Dict tab
+      dictSearch: document.getElementById('dictSearch'),
+      dictGrid: document.getElementById('dictGrid'),
+
+      toast: document.getElementById('toast')
+    };
+
+    // Инициализация бейджа поддержки вибрации
+    if (hasVibration) {
+      el.vibroBadge.textContent = 'Вибро: доступно';
+      el.vibroBadge.className = 'text-xs font-medium px-2.5 py-1 rounded-full border shrink-0 bg-emerald-950/60 border-emerald-700/60 text-emerald-300';
+    } else {
+      el.vibroBadge.textContent = 'Вибро: только свет/звук';
+      el.vibroBadge.className = 'text-xs font-medium px-2.5 py-1 rounded-full border shrink-0 bg-amber-950/60 border-amber-700/60 text-amber-300';
+      el.iosHint.classList.remove('hidden');
+    }
+
+    // =========================================================
+    // 3. ЗВУК (Web Audio API) И ПОДСВЕТКА
+    // =========================================================
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) {
+          audioCtx = new AudioContext();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function startTone() {
+      if (!el.optSound.checked) return;
+      ensureAudio();
+      if (!audioCtx) return;
+      stopTone();
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(660, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.22, audioCtx.currentTime + 0.01);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        activeOsc = { osc, gain };
+      } catch (e) {}
+    }
+
+    function stopTone() {
+      if (activeOsc && audioCtx) {
+        try {
+          const { osc, gain } = activeOsc;
+          gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.015);
+          osc.stop(audioCtx.currentTime + 0.02);
+        } catch (e) {}
+      }
+      activeOsc = null;
+    }
+
+    function setLamp(on) {
+      const flashEnabled = el.optFlash.checked;
+      if (on) {
+        el.headerLamp.classList.remove('lamp-off');
+        el.headerLamp.classList.add('lamp-on');
+        el.txSignalDot.classList.remove('lamp-off');
+        el.txSignalDot.classList.add('lamp-on');
+        if (flashEnabled) el.outputCard.classList.add('signal-active');
+      } else {
+        el.headerLamp.classList.remove('lamp-on');
+        el.headerLamp.classList.add('lamp-off');
+        el.txSignalDot.classList.remove('lamp-on');
+        el.txSignalDot.classList.add('lamp-off');
+        el.outputCard.classList.remove('signal-active');
+      }
+    }
+
+    // =========================================================
+    // 4. ПЕРЕВОДЧИК
+    // =========================================================
+    function getCurrentMorseForTransmission() {
+      if (direction === 'ru-to-morse') {
+        return textToMorse(el.inputArea.value);
+      }
+      return normalizeMorseInput(el.inputArea.value).trim();
+    }
+
+    function renderTranslation() {
+      const val = el.inputArea.value;
+      if (!val.trim()) {
+        el.outputBox.innerHTML = '<span class="text-slate-600 text-sm font-sans">Здесь появится перевод...</span>';
+        return;
+      }
+
+      if (direction === 'ru-to-morse') {
+        const morse = textToMorse(val);
+        if (!morse) {
+          el.outputBox.innerHTML = '<span class="text-slate-500 text-sm font-sans">Нет поддерживаемых русских букв, цифр или знаков.</span>';
+          return;
+        }
+        el.outputBox.textContent = prettyMorse(morse);
+      } else {
+        const text = morseToText(val);
+        el.outputBox.textContent = text || '...';
+      }
+    }
+
+    function setDirection(nextDir) {
+      direction = nextDir;
+      if (direction === 'ru-to-morse') {
+        el.dirRuToMorse.className = 'px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium bg-slate-800 text-amber-400 transition-colors';
+        el.dirMorseToRu.className = 'px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium text-slate-400 hover:text-white transition-colors';
+        el.inputLabel.textContent = 'Русский текст';
+        el.outputLabel.textContent = 'Код Морзе';
+        el.inputArea.placeholder = 'Введите текст на русском, например: Привет, как дела?';
+        el.inputArea.classList.remove('mono');
+        el.outputBox.classList.add('mono', 'text-amber-300');
+        el.outputBox.classList.remove('text-white');
+        el.morseKeypad.classList.add('hidden');
+      } else {
+        el.dirMorseToRu.className = 'px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium bg-slate-800 text-amber-400 transition-colors';
+        el.dirRuToMorse.className = 'px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium text-slate-400 hover:text-white transition-colors';
+        el.inputLabel.textContent = 'Код Морзе (точки и тире)';
+        el.outputLabel.textContent = 'Русский текст';
+        el.inputArea.placeholder = 'Например: .--. .-. .. .-- . -';
+        el.inputArea.classList.add('mono');
+        el.outputBox.classList.remove('mono', 'text-amber-300');
+        el.outputBox.classList.add('text-white');
+        el.morseKeypad.classList.remove('hidden');
+      }
+      renderTranslation();
+    }
+
+    // =========================================================
+    // 5. ПЕРЕДАЧА ЧЕРЕЗ ВИБРАЦИЮ + СИНХРОННЫЙ ПЛАНИРОВЩИК
+    // =========================================================
+    function buildTimeline(morseCode, unitMs) {
+      // Строим массив событий: { type: 'on'|'off', duration: ms, charLabel: string, symbol: string }
+      // И параллельно готовим паттерн для navigator.vibrate([vib, pause, vib, pause...])
+      const events = [];
+      const vibPattern = [];
+
+      const words = morseCode.split(/\s*\/\s*|\s{2,}/).filter(Boolean);
+      words.forEach((word, wIdx) => {
+        const letters = word.trim().split(/\s+/).filter(Boolean);
+        letters.forEach((letterCode, lIdx) => {
+          const decoded = MORSE_TO_CHAR[letterCode] || '?';
+          const symbols = letterCode.split('');
+          symbols.forEach((sym, sIdx) => {
+            if (sym !== '.' && sym !== '-') return;
+            const dur = sym === '.' ? unitMs : unitMs * 3;
+            events.push({
+              on: true,
+              duration: dur,
+              charLabel: decoded,
+              symbol: prettyMorse(letterCode)
+            });
+            vibPattern.push(dur);
+
+            // Пауза после элемента
+            let pause = 0;
+            if (sIdx < symbols.length - 1) {
+              pause = unitMs; // 1 точка внутри буквы
+            } else if (lIdx < letters.length - 1) {
+              pause = unitMs * 3; // 3 точки между буквами
+            } else if (wIdx < words.length - 1) {
+              pause = unitMs * 7; // 7 точек между словами
+            }
+
+            if (pause > 0) {
+              events.push({
+                on: false,
+                duration: pause,
+                charLabel: decoded,
+                symbol: prettyMorse(letterCode)
+              });
+              vibPattern.push(pause);
+            }
+          });
+        });
+      });
+
+      return { events, vibPattern };
+    }
+
+    function stopTransmission() {
+      isTransmitting = false;
+      txTimers.forEach(id => clearTimeout(id));
+      txTimers = [];
+      if (hasVibration) {
+        try { navigator.vibrate(0); } catch (e) {}
+      }
+      stopTone();
+      setLamp(false);
+      el.transmitBtn.disabled = false;
+      el.stopBtn.disabled = true;
+      el.txStatusRow.classList.add('hidden');
+      el.txProgressBar.style.width = '0%';
+    }
+
+    function playMorseSequence(morseCode) {
+      if (!morseCode) {
+        showToast('Сначала введите текст или код Морзе');
+        return;
+      }
+      stopTransmission();
+
+      const { events, vibPattern } = buildTimeline(morseCode, dotMs);
+      if (events.length === 0) {
+        showToast('Нет сигналов для передачи');
+        return;
+      }
+
+      isTransmitting = true;
+      el.transmitBtn.disabled = true;
+      el.stopBtn.disabled = false;
+      el.txStatusRow.classList.remove('hidden');
+
+      if (el.optSound.checked) {
+        ensureAudio();
+      }
+
+      // На Android нативный navigator.vibrate(pattern) работает точнее всего на уровне ОС
+      if (hasVibration && el.optVibrate.checked) {
+        try {
+          navigator.vibrate(vibPattern);
+        } catch (e) {}
+      }
+
+      const totalMs = events.reduce((sum, ev) => sum + ev.duration, 0);
+      let elapsed = 0;
+
+      events.forEach((ev) => {
+        const startAt = elapsed;
+        const tId = setTimeout(() => {
+          if (!isTransmitting) return;
+          el.txCurrentChar.textContent = ev.charLabel;
+          el.txCurrentSymbol.textContent = ev.symbol;
+          const pct = Math.min(100, Math.round(((startAt + ev.duration) / totalMs) * 100));
+          el.txProgressBar.style.width = pct + '%';
+          el.txProgressText.textContent = pct + '%';
+
+          if (ev.on) {
+            setLamp(true);
+            startTone();
+          } else {
+            setLamp(false);
+            stopTone();
+          }
+        }, startAt);
+        txTimers.push(tId);
+        elapsed += ev.duration;
+      });
+
+      const endTimer = setTimeout(() => {
+        stopTransmission();
+      }, totalMs + 30);
+      txTimers.push(endTimer);
+    }
+
+    // =========================================================
+    // 6. ТЕЛЕГРАФНЫЙ КЛЮЧ (Ручной ввод + живая вибрация)
+    // =========================================================
+    let keyDownAt = 0;
+    let keyCurrentMorse = '';
+    let keyLetterTimer = null;
+    let keyWordTimer = null;
+    let keyIsPressed = false;
+
+    function updateKeyDisplay() {
+      el.keyMorseOut.textContent = keyCurrentMorse ? prettyMorse(keyCurrentMorse) : '—';
+      const decoded = keyCurrentMorse ? morseToText(keyCurrentMorse) : '';
+      el.keyTextOut.textContent = decoded || '—';
+    }
+
+    function handleKeyPressStart(e) {
+      if (e) e.preventDefault();
+      if (keyIsPressed) return;
+      keyIsPressed = true;
+      keyDownAt = performance.now();
+
+      clearTimeout(keyLetterTimer);
+      clearTimeout(keyWordTimer);
+
+      el.keyLamp.classList.remove('lamp-off');
+      el.keyLamp.classList.add('lamp-on');
+      el.telegraphKeyBtn.classList.add('signal-active');
+
+      if (el.optSound.checked) {
+        ensureAudio();
+        startTone();
+      }
+      if (hasVibration && el.optVibrate.checked) {
+        try { navigator.vibrate(2000); } catch (err) {}
+      }
+    }
+
+    function handleKeyPressEnd(e) {
+      if (e) e.preventDefault();
+      if (!keyIsPressed) return;
+      keyIsPressed = false;
+
+      const heldMs = performance.now() - keyDownAt;
+      const threshold = Math.max(160, dotMs * 2);
+
+      el.keyLamp.classList.remove('lamp-on');
+      el.keyLamp.classList.add('lamp-off');
+      el.telegraphKeyBtn.classList.remove('signal-active');
+      stopTone();
+
+      if (hasVibration) {
+        try { navigator.vibrate(0); } catch (err) {}
+      }
+
+      const symbol = heldMs >= threshold ? '-' : '.';
+      keyCurrentMorse += symbol;
+      updateKeyDisplay();
+
+      // Автопауза для завершения буквы и слова
+      keyLetterTimer = setTimeout(() => {
+        if (keyCurrentMorse && !keyCurrentMorse.endsWith(' ') && !keyCurrentMorse.endsWith('/ ')) {
+          keyCurrentMorse += ' ';
+          updateKeyDisplay();
+        }
+      }, dotMs * 4.5);
+
+      keyWordTimer = setTimeout(() => {
+        if (keyCurrentMorse && !keyCurrentMorse.endsWith('/ ')) {
+          keyCurrentMorse = keyCurrentMorse.trimEnd() + ' / ';
+          updateKeyDisplay();
+        }
+      }, dotMs * 11);
+    }
+
+    // =========================================================
+    // 7. СПРАВОЧНИК
+    // =========================================================
+    function renderDictionary(filter = '') {
+      const q = filter.trim().toUpperCase();
+      const normQ = normalizeMorseInput(q);
+      const filtered = MORSE_ENTRIES.filter(item => {
+        if (!q) return true;
+        return item.char.includes(q) || item.code.includes(normQ) || item.chant.toUpperCase().includes(q);
+      });
+
+      el.dictGrid.innerHTML = filtered.map(item => `
+        <button type="button" data-code="${item.code}" class="dict-card text-left bg-slate-950/80 hover:bg-slate-800/80 border border-slate-800 hover:border-amber-500/60 rounded-xl p-3 transition-all active:scale-95">
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="text-xl font-bold text-white">${item.char}</span>
+            <span class="mono text-sm font-bold text-amber-400">${prettyMorse(item.code)}</span>
+          </div>
+          <div class="text-[11px] text-slate-400 mt-1 truncate">${item.chant}</div>
+        </button>
+      `).join('');
+
+      el.dictGrid.querySelectorAll('.dict-card').forEach(card => {
+        card.addEventListener('click', () => {
+          const code = card.getAttribute('data-code');
+          playMorseSequence(code);
+        });
+      });
+    }
+
+    // =========================================================
+    // 8. УТИЛИТЫ И СОБЫТИЯ
+    // =========================================================
+    let toastTimer = null;
+    function showToast(msg) {
+      el.toast.textContent = msg;
+      el.toast.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.toast.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    function switchTab(tabName) {
+      stopTransmission();
+      const tabs = [
+        { btn: el.tabBtnTranslate, panel: el.panelTranslate, id: 'translate' },
+        { btn: el.tabBtnKey, panel: el.panelKey, id: 'key' },
+        { btn: el.tabBtnDict, panel: el.panelDict, id: 'dict' }
+      ];
+      tabs.forEach(t => {
+        if (t.id === tabName) {
+          t.btn.className = 'tab-btn py-2 px-2 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-amber-500 text-slate-950 shadow-sm';
+          t.panel.classList.remove('hidden');
+        } else {
+          t.btn.className = 'tab-btn py-2 px-2 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white';
+          t.panel.classList.add('hidden');
+        }
+      });
+    }
+
+    el.tabBtnTranslate.addEventListener('click', () => switchTab('translate'));
+    el.tabBtnKey.addEventListener('click', () => switchTab('key'));
+    el.tabBtnDict.addEventListener('click', () => switchTab('dict'));
+
+    el.dirRuToMorse.addEventListener('click', () => setDirection('ru-to-morse'));
+    el.dirMorseToRu.addEventListener('click', () => setDirection('morse-to-ru'));
+
+    el.inputArea.addEventListener('input', renderTranslation);
+
+    el.clearBtn.addEventListener('click', () => {
+      stopTransmission();
+      el.inputArea.value = '';
+      renderTranslation();
+      el.inputArea.focus();
+    });
+
+    el.swapBtn.addEventListener('click', () => {
+      const currentVal = el.inputArea.value.trim();
+      if (direction === 'ru-to-morse') {
+        const translated = textToMorse(currentVal);
+        setDirection('morse-to-ru');
+        el.inputArea.value = translated;
+      } else {
+        const translated = morseToText(currentVal);
+        setDirection('ru-to-morse');
+        el.inputArea.value = translated;
+      }
+      renderTranslation();
+    });
+
+    el.copyBtn.addEventListener('click', async () => {
+      const text = el.outputBox.textContent.trim();
+      if (!text || text === 'Здесь появится перевод...') {
+        showToast('Нечего копировать');
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('Скопировано в буфер обмена');
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('Скопировано');
+      }
+    });
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const preset = btn.getAttribute('data-preset');
+        setDirection('ru-to-morse');
+        el.inputArea.value = preset;
+        renderTranslation();
+      });
+    });
+
+    document.querySelectorAll('.morse-key-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const ch = btn.getAttribute('data-morse');
+        el.inputArea.value += ch;
+        renderTranslation();
+      });
+    });
+
+    el.morseBackspace.addEventListener('click', () => {
+      el.inputArea.value = el.inputArea.value.slice(0, -1);
+      renderTranslation();
+    });
+
+    el.speedRange.addEventListener('input', () => {
+      dotMs = Number(el.speedRange.value);
+      el.speedValue.textContent = dotMs + ' мс';
+      el.keyThresholdLabel.textContent = Math.max(160, dotMs * 2) + ' мс';
+    });
+
+    el.transmitBtn.addEventListener('click', () => {
+      const code = getCurrentMorseForTransmission();
+      playMorseSequence(code);
+    });
+
+    el.stopBtn.addEventListener('click', stopTransmission);
+
+    // События телеграфного ключа (мышь + тач + клавиатура)
+    el.telegraphKeyBtn.addEventListener('mousedown', handleKeyPressStart);
+    el.telegraphKeyBtn.addEventListener('mouseup', handleKeyPressEnd);
+    el.telegraphKeyBtn.addEventListener('mouseleave', handleKeyPressEnd);
+    el.telegraphKeyBtn.addEventListener('touchstart', handleKeyPressStart, { passive: false });
+    el.telegraphKeyBtn.addEventListener('touchend', handleKeyPressEnd, { passive: false });
+    el.telegraphKeyBtn.addEventListener('touchcancel', handleKeyPressEnd, { passive: false });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && !el.panelKey.classList.contains('hidden') && document.activeElement.tagName !== 'INPUT') {
+        e.preventDefault();
+        if (!e.repeat) handleKeyPressStart();
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space' && !el.panelKey.classList.contains('hidden') && document.activeElement.tagName !== 'INPUT') {
+        e.preventDefault();
+        handleKeyPressEnd();
+      }
+    });
+
+    el.keyClearBtn.addEventListener('click', () => {
+      clearTimeout(keyLetterTimer);
+      clearTimeout(keyWordTimer);
+      keyCurrentMorse = '';
+      updateKeyDisplay();
+    });
+
+    el.keySpaceLetterBtn.addEventListener('click', () => {
+      if (keyCurrentMorse && !keyCurrentMorse.endsWith(' ')) {
+        keyCurrentMorse += ' ';
+        updateKeyDisplay();
+      }
+    });
+
+    el.keySpaceWordBtn.addEventListener('click', () => {
+      if (keyCurrentMorse && !keyCurrentMorse.endsWith('/ ')) {
+        keyCurrentMorse = keyCurrentMorse.trimEnd() + ' / ';
+        updateKeyDisplay();
+      }
+    });
+
+    el.dictSearch.addEventListener('input', (e) => renderDictionary(e.target.value));
+
+    // Начальное состояние (приветственный пример, чтобы сразу можно было нажать «Передать вибрацией»)
+    el.inputArea.value = 'ПРИВЕТ';
+    renderTranslation();
+    renderDictionary();
+  </script>
+</body>
+</html>
