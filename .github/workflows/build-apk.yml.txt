@@ -1,0 +1,82 @@
+name: Build Release APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install Capacitor and Add Android
+        run: |
+          npm install
+          npx cap add android
+
+      - name: Configure Vibrate Permission and Icon
+        run: |
+          python3 - << 'PY'
+          import os, shutil
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p, encoding="utf-8").read()
+          perm = '<uses-permission android:name="android.permission.VIBRATE" />'
+          if perm not in s:
+              s = s.replace("<application", perm + "\n    <application", 1)
+              open(p, "w", encoding="utf-8").write(s)
+          for root, _, _ in os.walk("android/app/src/main/res"):
+              if os.path.basename(root).startswith("mipmap-"):
+                  for t in ("ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"):
+                      tp = os.path.join(root, t)
+                      if os.path.exists(tp):
+                          shutil.copy("www/icon-512.png", tp)
+          PY
+
+      - name: Sync and Build Signed Release APK
+        run: |
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools"/* | sort -V | tail -n 1)
+          keytool -genkeypair -v -keystore release.keystore -alias morsekey \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass morse123456 -keypass morse123456 \
+            -dname "CN=MorseTranslator, O=MorseApp, C=RU"
+
+          "$BUILD_TOOLS/zipalign" -f -v 4 \
+            app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
+
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks release.keystore \
+            --ks-pass pass:morse123456 \
+            --key-pass pass:morse123456 \
+            --out "MorseTranslator-v1.0.${{ github.run_number }}.apk" \
+            app-aligned.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MorseTranslator-Release-APK
+          path: android/MorseTranslator-v1.0.*.apk
+
+      - name: Publish to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Морзе-Переводчик v1.0.${{ github.run_number }}
+          files: android/MorseTranslator-v1.0.*.apk
